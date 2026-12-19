@@ -1077,6 +1077,23 @@ html[data-theme="dark"] #home .features + .card { background: #192b35; border-co
 .profile-action-danger > span:first-child { background: #ffeaeb; color: #b62d36; font-size: 23px; }
 .auth-profile .profile-logout { width: 100%; margin-top: 14px; }
 .auth-profile > .auth-status { margin-top: 0 !important; text-align: center; }
+#deleteAccountDialog {
+  width: min(370px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
+  margin: auto; padding: 22px; border: 0; border-radius: 20px;
+  background: white; color: #183346; overflow-y: auto;
+  box-shadow: 0 18px 50px rgba(4, 29, 45, .25);
+}
+#deleteAccountDialog::backdrop { background: rgba(7, 21, 32, .62); }
+#deleteAccountDialog h3 { margin: 0; font-size: 21px; }
+#deleteAccountInfo { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+#deleteAccountStatus { margin: 0 !important; min-height: 0; }
+#deleteAccountStatus:empty { display: none; }
+#deleteAccountDialog button { min-height: 48px; }
+#deleteAccountDialog button:disabled { opacity: .65; }
+#deleteAccountDialog #confirmDeleteAccount { background: #b52636; color: white; border: 0; }
+html[data-theme="dark"] #deleteAccountDialog { background: #192633; color: #eef5fa; }
+html[data-theme="dark"] #profile .auth-status { color: #81dfb7; }
+html[data-theme="dark"] #profile .auth-status.error { color: #ffadb4; }
 html[data-theme="dark"] .auth-page { background: linear-gradient(180deg, #101f2c 0%, #101820 55%); }
 html[data-theme="dark"] .auth-card { border-color: #304253; background: #192633; box-shadow: none; }
 html[data-theme="dark"] .auth-tabs { background: #101820; }
@@ -2380,12 +2397,22 @@ html.ai-keyboard-open .ai-messages {
      <div class="profile-section-title"><div><small>SIKKERHET</small><h3 id="accountTitle">Konto</h3></div></div>
      <button class="profile-action profile-action-soon" type="button" disabled><span>♙</span><span><strong>Personlige opplysninger</strong><small>Navn, kontaktinformasjon og kontodetaljer</small></span><em>Kommer snart</em></button>
      <button class="profile-action" type="button" onclick="resetSignedInPassword()"><span>✉</span><span><strong>Endre passord</strong><small>Få tilsendt en sikker lenke på e-post</small></span><b>›</b></button>
-     <button class="profile-action profile-action-danger profile-action-soon" type="button" disabled><span>×</span><span><strong>Slett konto</strong><small>Slett kontoen og tilknyttede data permanent</small></span><em>Kommer snart</em></button>
+     <button id="deleteAccountButton" class="profile-action profile-action-danger" type="button" aria-haspopup="dialog" aria-controls="deleteAccountDialog"><span aria-hidden="true">×</span><span><strong>Slett konto</strong><small>Fjern kontoen og favorittene dine permanent</small></span><b aria-hidden="true">›</b></button>
      <button class="btn outline profile-logout" type="button" onclick="logoutParkSmart()">Logg ut</button>
     </section>
     <p id="authProfileStatus" class="auth-status" role="status" aria-live="polite"></p>
    </div>
   </div>
+  <dialog id="deleteAccountDialog" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountInfo">
+   <form id="deleteAccountForm" class="auth-form">
+    <h3 id="deleteAccountTitle">Slette kontoen din?</h3>
+    <p id="deleteAccountInfo">Du sletter ParkSmart-kontoen for <strong id="deleteAccountEmail"></strong> og fjerner favorittene dine fra denne enheten. Dette kan ikke angres.</p>
+    <label>Nåværende passord<input id="deleteAccountPassword" type="password" autocomplete="current-password" maxlength="4096" required></label>
+    <p id="deleteAccountStatus" class="auth-status" role="alert"></p>
+    <button id="confirmDeleteAccount" type="submit" class="btn">Slett permanent</button>
+    <button id="cancelDeleteAccount" type="button" class="btn outline" autofocus>Avbryt</button>
+   </form>
+  </dialog>
  </section><section id="favorites" class="screen">
   <div class="top"><h2><button class="back" onclick="go('profile')" aria-label="Tilbake til profil">‹</button>Favorittplasser</h2></div>
   <div class="favorites-page">
@@ -4288,11 +4315,15 @@ go('home');
   let mode = 'login';
   let busy = false;
   let currentEmail = '';
+  let currentUid = '';
   const vehicleKey = 'parksmart-default-vehicle';
 
   const byId = id => document.getElementById(id);
+  const deleteDialog = byId('deleteAccountDialog');
+  const deletePassword = byId('deleteAccountPassword');
   const status = (message, error = false) => {
-    const target = byId('authSignedIn')?.hidden === false ? byId('authProfileStatus') : byId('authStatus');
+    const target = deleteDialog.open ? byId('deleteAccountStatus')
+      : byId('authSignedIn')?.hidden === false ? byId('authProfileStatus') : byId('authStatus');
     if (!target) return;
     target.textContent = message || '';
     target.classList.toggle('error', error);
@@ -4300,7 +4331,8 @@ go('home');
 
   function setBusy(value) {
     busy = value;
-    document.querySelectorAll('#profile input, #profile button').forEach(element => { element.disabled = value; });
+    document.querySelectorAll('#profile input, #profile button:not(.profile-action-soon)').forEach(element => { element.disabled = value; });
+    byId('confirmDeleteAccount').textContent = value ? 'Sletter …' : 'Slett permanent';
     document.querySelectorAll('#profile .auth-submit').forEach(button => {
       if (!button.dataset.label) button.dataset.label = button.textContent;
       button.textContent = value ? 'Vennligst vent …' : button.dataset.label;
@@ -4355,6 +4387,37 @@ go('home');
     if (!busy && currentEmail) nativeSend({ type: 'authReset', email: currentEmail });
   };
 
+  function closeDeleteDialog() {
+    deletePassword.value = '';
+    byId('deleteAccountEmail').textContent = '';
+    byId('deleteAccountStatus').textContent = '';
+    if (deleteDialog.open) deleteDialog.close();
+  }
+
+  byId('deleteAccountButton').addEventListener('click', () => {
+    if (busy || !currentUid || deleteDialog.open) return;
+    status('');
+    byId('deleteAccountEmail').textContent = currentEmail;
+    deleteDialog.showModal();
+  });
+  byId('cancelDeleteAccount').addEventListener('click', closeDeleteDialog);
+  deleteDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!busy) closeDeleteDialog();
+  });
+  byId('deleteAccountForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (busy || !deleteDialog.open || !currentUid || !deletePassword.value) return;
+    const password = deletePassword.value;
+    deletePassword.value = '';
+    status('');
+    setBusy(true);
+    if (!nativeSend({ type: 'authDelete', uid: currentUid, password })) {
+      setBusy(false);
+      status('Kunne ikke kontakte appen. Prøv igjen.', true);
+    }
+  });
+
   window.setProfileVehicle = value => {
     if (!['Bil', 'MC'].includes(value)) return;
     try { window.localStorage.setItem(vehicleKey, value); } catch {}
@@ -4368,23 +4431,44 @@ go('home');
 
   function receiveState(packet) {
     const signedIn = !!packet.user;
+    const uid = packet.user?.uid || '';
+    if (currentUid !== uid) {
+      closeDeleteDialog();
+      byId('authLoginForm').reset();
+      byId('authRegisterForm').reset();
+    }
+    currentUid = uid;
+    currentEmail = packet.user?.email || '';
+    byId('authUserEmail').textContent = currentEmail || (signedIn ? 'ParkSmart-bruker' : '');
     byId('authSignedOut').hidden = signedIn;
     byId('authSignedIn').hidden = !signedIn;
     if (signedIn) {
-      currentEmail = packet.user.email || '';
-      byId('authUserEmail').textContent = currentEmail || 'ParkSmart-bruker';
       status('');
     } else if (packet.configured === false) {
-      currentEmail = '';
       status('Firebase må konfigureres før innlogging kan brukes.', true);
-    } else currentEmail = '';
+    }
   }
 
   const previousReceive = window.ParkSmartNative.receive;
   window.ParkSmartNative.receive = packet => {
+    if (packet.type === 'back' && deleteDialog.open) {
+      if (!busy) closeDeleteDialog();
+      return;
+    }
+    if (packet.type === 'authDeleted') {
+      if (currentUid && currentUid !== packet.uid) return;
+      receiveState({ user: null });
+      setBusy(false);
+      window.setAuthMode('login');
+      status(packet.cleanupFailed
+        ? 'Kontoen er slettet, men favorittene kunne ikke fjernes fra enheten.'
+        : 'Kontoen din er slettet.', !!packet.cleanupFailed);
+      byId('authStatus').scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (packet.type === 'authState') { receiveState(packet); return; }
     if (packet.type === 'authBusy') { setBusy(!!packet.value); return; }
-    if (packet.type === 'authError') { status(packet.message || 'Noe gikk galt.', true); return; }
+    if (packet.type === 'authError') { setBusy(false); status(packet.message || 'Noe gikk galt.', true); return; }
     if (packet.type === 'authMessage') { status(packet.message || 'Ferdig.'); return; }
     if (packet.type === 'authSuccess') { status(''); return; }
     previousReceive(packet);
@@ -4413,7 +4497,7 @@ go('home');
     ['Søndre Nordstrand', 59.8330, 10.8200]
   ];
 
-  const storageKey = () => `parksmart-favorites:${userId}`;
+  const storageKey = (uid = userId) => `parksmart-favorites:${uid}`;
   const encodedId = id => JSON.stringify(id).replace(/"/g, '&quot;');
 
   function favoriteArea(place) {
@@ -4578,8 +4662,20 @@ go('home');
 
   const previousReceive = window.ParkSmartNative.receive;
   window.ParkSmartNative.receive = packet => {
-    if (packet.type === 'authState') {
-      userId = packet.user?.uid || '';
+    if (packet.type === 'authDeleted' && packet.uid) {
+      // The sign-out notification may have already cleared userId.
+      try { window.localStorage.removeItem(storageKey(packet.uid)); }
+      catch { packet = { ...packet, cleanupFailed: true }; }
+    }
+    if (packet.type === 'authState' || (packet.type === 'authDeleted' && userId === packet.uid)) {
+      const nextUid = packet.user?.uid || '';
+      if (userId !== nextUid) {
+        window.cancelFavoriteDelete();
+        selectedArea = '';
+        document.getElementById('favoriteSearch').value = '';
+        document.getElementById('favoriteDeleteText').textContent = '';
+      }
+      userId = nextUid;
       loadFavorites();
       updateProfileSummary();
       updateButtons();

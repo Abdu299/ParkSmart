@@ -8,9 +8,12 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getReactNativePersistence } from 'firebase/auth';
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
   getAuth,
   initializeAuth,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
@@ -75,11 +78,30 @@ export async function resetPassword(email: string) {
   return sendPasswordResetEmail(requireAuth(), email);
 }
 
+export async function deleteCurrentAccount(expectedUid: string, password: string) {
+  const auth = requireAuth();
+  const user = auth.currentUser;
+  const changed = 'Innloggingen har endret seg. Logg inn på riktig konto og prøv igjen.';
+  if (!user?.email || user.uid !== expectedUid) throw new Error(changed);
+  if (!password) throw new Error('Skriv inn det nåværende passordet ditt.');
+
+  // Only the current Firebase user can be deleted, even if the profile changed while confirming.
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  if (auth.currentUser !== user || user.uid !== expectedUid) throw new Error(changed);
+  await deleteUser(user);
+  return user.uid;
+}
+
 export function authErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
   const messages: Record<string, string> = {
     'auth/invalid-email': 'Skriv inn en gyldig e-postadresse.',
     'auth/invalid-credential': 'Feil e-post eller passord.',
+    'auth/wrong-password': 'Feil passord. Prøv igjen.',
+    'auth/requires-recent-login': 'Logg ut og inn igjen før du prøver å slette kontoen.',
+    'auth/user-mismatch': 'Innloggingen har endret seg. Logg inn på riktig konto og prøv igjen.',
+    'auth/user-token-expired': 'Innloggingen har utløpt. Logg inn på nytt.',
+    'auth/user-not-found': 'Kontoen finnes ikke lenger. Logg inn på nytt.',
     'auth/user-disabled': 'Denne kontoen er deaktivert.',
     'auth/email-already-in-use': 'Det finnes allerede en konto med denne e-posten.',
     'auth/weak-password': 'Passordet oppfyller ikke sikkerhetskravene.',

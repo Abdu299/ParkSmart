@@ -16,7 +16,7 @@
     ['Søndre Nordstrand', 59.8330, 10.8200]
   ];
 
-  const storageKey = () => `parksmart-favorites:${userId}`;
+  const storageKey = (uid = userId) => `parksmart-favorites:${uid}`;
   const encodedId = id => JSON.stringify(id).replace(/"/g, '&quot;');
 
   function favoriteArea(place) {
@@ -181,8 +181,20 @@
 
   const previousReceive = window.ParkSmartNative.receive;
   window.ParkSmartNative.receive = packet => {
-    if (packet.type === 'authState') {
-      userId = packet.user?.uid || '';
+    if (packet.type === 'authDeleted' && packet.uid) {
+      // The sign-out notification may have already cleared userId.
+      try { window.localStorage.removeItem(storageKey(packet.uid)); }
+      catch { packet = { ...packet, cleanupFailed: true }; }
+    }
+    if (packet.type === 'authState' || (packet.type === 'authDeleted' && userId === packet.uid)) {
+      const nextUid = packet.user?.uid || '';
+      if (userId !== nextUid) {
+        window.cancelFavoriteDelete();
+        selectedArea = '';
+        document.getElementById('favoriteSearch').value = '';
+        document.getElementById('favoriteDeleteText').textContent = '';
+      }
+      userId = nextUid;
       loadFavorites();
       updateProfileSummary();
       updateButtons();

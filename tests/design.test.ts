@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 const source=readFileSync(new URL('../assets/design/reference.html',import.meta.url),'utf8');
 const output=readFileSync(new URL('../assets/design/parksmart.html',import.meta.url),'utf8');
 function signs(html:string){return [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.startsWith('const SIGN_GUIDE='));}
@@ -22,7 +23,9 @@ test('Every original page is retained with profile login and a working AI chat s
  assert.ok(output.includes("setParkSmartTheme('system')"));assert.ok(output.includes("setProfileVehicle('MC')"));
  assert.ok(output.includes('resetSignedInPassword()'));
  assert.ok(output.includes('Personlige opplysninger'));assert.ok(output.includes('Slett konto'));
- assert.ok(output.includes('profile-action-danger profile-action-soon'));assert.ok(output.includes('type="button" disabled'));
+ assert.match(output, /<button id="deleteAccountButton" (?![^>]*disabled)[^>]*aria-controls="deleteAccountDialog"/);
+ assert.ok(output.includes('id="deleteAccountPassword" type="password" autocomplete="current-password"'));
+ assert.ok(output.includes('id="cancelDeleteAccount"'));assert.ok(output.includes('Slett permanent'));
  assert.ok(output.includes('favoriteButton(p.id'));assert.ok(output.includes('toggleFavorite'));
  assert.ok(output.includes('<section id="favorites"'));assert.ok(output.includes('openFavoritesPage()'));
  assert.ok(output.includes('favoriteSearch'));assert.ok(output.includes('favoriteAreaFilters'));
@@ -57,4 +60,30 @@ test('Every original page is retained with profile login and a working AI chat s
  assert.ok(output.includes("packet.type === 'bikeData'"));
  assert.ok(output.includes('SYKLER Å HENTE'));
  assert.ok(output.includes('LEDIGE LÅSER'));
+});
+
+test('Only confirmed account deletion removes local favorites, even after sign-out', () => {
+ const storage = new Map([['parksmart-favorites:first', '[]'], ['parksmart-favorites:second', '[]']]);
+ const window = {
+  localStorage: {
+   getItem: (key: string) => storage.get(key),
+   removeItem: (key: string) => storage.delete(key),
+  },
+  ParkSmartNative: { receive: (_packet: unknown) => {} },
+ };
+ const document = {
+  getElementById: (id: string) => ['favoriteSearch', 'favoriteDeleteText'].includes(id) ? {} : null,
+  querySelectorAll: () => [],
+ };
+ runInNewContext(readFileSync(new URL('../src/design/favorites.js', import.meta.url), 'utf8'), {
+  window, document, PARKING_DATA: [],
+ });
+ const receive = window.ParkSmartNative.receive;
+ receive({ type: 'authState', user: { uid: 'first' } });
+ receive({ type: 'authError', message: 'Feil passord.' });
+ receive({ type: 'authState', user: null });
+ assert.equal(storage.size, 2);
+ receive({ type: 'authState', user: { uid: 'second' } });
+ receive({ type: 'authDeleted', uid: 'first' });
+ assert.deepEqual([...storage.keys()], ['parksmart-favorites:second']);
 });

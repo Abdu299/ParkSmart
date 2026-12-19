@@ -398,6 +398,23 @@ html[data-theme="dark"] #home .features + .card { background: #192b35; border-co
 .profile-action-danger > span:first-child { background: #ffeaeb; color: #b62d36; font-size: 23px; }
 .auth-profile .profile-logout { width: 100%; margin-top: 14px; }
 .auth-profile > .auth-status { margin-top: 0 !important; text-align: center; }
+#deleteAccountDialog {
+  width: min(370px, calc(100% - 32px)); max-height: calc(100dvh - 32px);
+  margin: auto; padding: 22px; border: 0; border-radius: 20px;
+  background: white; color: #183346; overflow-y: auto;
+  box-shadow: 0 18px 50px rgba(4, 29, 45, .25);
+}
+#deleteAccountDialog::backdrop { background: rgba(7, 21, 32, .62); }
+#deleteAccountDialog h3 { margin: 0; font-size: 21px; }
+#deleteAccountInfo { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+#deleteAccountStatus { margin: 0 !important; min-height: 0; }
+#deleteAccountStatus:empty { display: none; }
+#deleteAccountDialog button { min-height: 48px; }
+#deleteAccountDialog button:disabled { opacity: .65; }
+#deleteAccountDialog #confirmDeleteAccount { background: #b52636; color: white; border: 0; }
+html[data-theme="dark"] #deleteAccountDialog { background: #192633; color: #eef5fa; }
+html[data-theme="dark"] #profile .auth-status { color: #81dfb7; }
+html[data-theme="dark"] #profile .auth-status.error { color: #ffadb4; }
 html[data-theme="dark"] .auth-page { background: linear-gradient(180deg, #101f2c 0%, #101820 55%); }
 html[data-theme="dark"] .auth-card { border-color: #304253; background: #192633; box-shadow: none; }
 html[data-theme="dark"] .auth-tabs { background: #101820; }

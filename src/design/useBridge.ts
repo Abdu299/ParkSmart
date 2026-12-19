@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useParking } from '../state/ParkingProvider';
 import { searchAddresses } from '../services/data';
 import { designData } from './adapter';
-import { authErrorMessage, firebaseConfigured, loginWithEmail, logoutUser, observeAuth, registerWithEmail, resetPassword } from '../services/firebase';
+import { authErrorMessage, deleteCurrentAccount, firebaseConfigured, loginWithEmail, logoutUser, observeAuth, registerWithEmail, resetPassword } from '../services/firebase';
 
 const AI_ENDPOINT = process.env.EXPO_PUBLIC_PARKSMART_AI_URL?.trim();
 const BIKE_INFORMATION_URL = 'https://gbfs.urbansharing.com/oslobysykkel.no/station_information.json';
@@ -164,16 +164,22 @@ export function useDesignBridge(send: (packet: unknown) => void) {
     if(packet.type==='external'&&typeof packet.url==='string'){
       try{const url=new URL(packet.url);if(url.protocol==='https:'&&allowedHosts.includes(url.hostname))await Linking.openURL(url.toString());}catch{}return;
     }
-    if(packet.type==='authLogin'||packet.type==='authRegister'||packet.type==='authReset'||packet.type==='authLogout'){
+    if(packet.type==='authLogin'||packet.type==='authRegister'||packet.type==='authReset'||packet.type==='authLogout'||packet.type==='authDelete'){
       if(authBusy.current)return;
       const email=typeof packet.email==='string'?packet.email.trim().toLowerCase().slice(0,254):'';
       const password=typeof packet.password==='string'?packet.password.slice(0,4096):'';
       if(!firebaseConfigured){send({type:'authError',message:'Firebase er ikke konfigurert ennå. Legg Firebase-verdiene i .env og start Expo på nytt.'});return;}
-      if(packet.type!=='authLogout'&&!email){send({type:'authError',message:'Skriv inn e-postadressen din.'});return;}
+      if(packet.type!=='authLogout'&&packet.type!=='authDelete'&&!email){send({type:'authError',message:'Skriv inn e-postadressen din.'});return;}
       if((packet.type==='authLogin'||packet.type==='authRegister')&&!password){send({type:'authError',message:'Skriv inn passordet ditt.'});return;}
       if(packet.type==='authRegister'&&password.length<6){send({type:'authError',message:'Passordet må ha minst 6 tegn.'});return;}
       authBusy.current=true;send({type:'authBusy',value:true});
       try{
+        if(packet.type==='authDelete'){
+          const uid = await deleteCurrentAccount(typeof packet.uid === 'string' ? packet.uid : '', password);
+          // Firebase signs out on deletion. Use the confirmed UID even if the observer ran first.
+          send({type:'authDeleted',uid});
+          return;
+        }
         if(packet.type==='authLogin')await loginWithEmail(email,password);
         if(packet.type==='authRegister')await registerWithEmail(email,password);
         if(packet.type==='authReset'){await resetPassword(email);send({type:'authMessage',message:'Vi har sendt en lenke for å lage nytt passord, hvis e-posten tilhører en konto.'});}
