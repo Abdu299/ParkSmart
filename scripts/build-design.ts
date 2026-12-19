@@ -65,7 +65,15 @@ html = html.replace(
  });`
 );
 const css = '<style>'+await readFile('src/design/app.css','utf8')+'\n'+await readFile('src/design/ai.css','utf8')+'</style>';
-html = html.replace('Bildet sendes til OpenAI for analyse. API-bruk kan koste penger.', 'Bildet blir på enheten i denne versjonen. Automatisk analyse er ikke tilkoblet.');
+// Keep the reference's local image resizer, but remove its old, direct upload path.
+html = html
+  .replace(/async function useSignPhoto\(\)\{[\s\S]*?(?=const signAnalysisBaseGo=go;)/, '')
+  .replace(/<a id="analysisBilling"[^>]*>[^<]*<\/a>/, '')
+  .replace("document.getElementById('analysisBilling').hidden=!billing;", '')
+  .replace('Bildet sendes til OpenAI for analyse. API-bruk kan koste penger.', 'Du får velge om du vil dele bildet med Google Gemini for tolking.')
+  .replace('Bildet sendes først når du velger «Analyser skiltet».', 'Du får se bildet før du velger om du vil dele det med Google Gemini.')
+  .replace('onclick="useSignPhoto()">Analyser skiltet', 'onclick="useSignPhoto()">Se hva som deles');
+if (html.includes("fetch('/api/analyze'")) throw new Error('Unexpected direct image upload in reference');
 const bridge = await readFile('src/design/bridge.js','utf8');
 const search = await readFile('src/design/search.js','utf8');
 const mapControls = await readFile('src/design/map-controls.js','utf8');
@@ -262,16 +270,33 @@ function aiPage() {
    </div>
    <div id="aiPhoto" class="ai-photo" hidden>
     <img id="aiPhotoImage" alt="Valgt parkeringsskilt">
-    <div><strong>Bilde klart</strong><small>Send et spørsmål for å analysere skiltet.</small></div>
+    <div><strong>Bilde klart</strong><small>Du får godkjenne deling med Google Gemini først.</small></div>
     <button type="button" onclick="removeAiPhoto()" aria-label="Fjern bildet">×</button>
    </div>
    <form class="ai-composer" onsubmit="submitAiQuestion(event)">
     <button class="ai-camera" type="button" onclick="pickAiPhoto(true)" aria-label="Ta bilde av skilt">📷</button>
     <textarea id="aiInput" rows="1" maxlength="500" placeholder="Spør om parkering …" aria-label="Spør ParkSmart AI"></textarea>
-    <button id="aiSend" class="ai-send" type="submit" aria-label="Send spørsmål">➤</button>
+    <button id="aiSend" class="ai-send" type="submit" aria-label="Still spørsmål">➤</button>
    </form>
    <p class="ai-disclaimer">Kontroller alltid skiltene på stedet. Midlertidig skilting kan overstyre informasjonen i appen.</p>
   </div>
+  <dialog id="aiConsent" aria-labelledby="aiConsentTitle" aria-describedby="aiConsentPurpose aiConsentNote">
+   <div class="ai-consent-body">
+    <h3 id="aiConsentTitle">Dele med Google Gemini?</h3>
+    <p id="aiConsentPurpose"></p>
+    <div class="ai-consent-preview">
+     <img id="aiConsentImage" alt="Skiltbildet du har valgt" hidden>
+     <p id="aiConsentQuestion"></p>
+    </div>
+    <label id="aiHistoryOption" hidden><input type="checkbox" id="aiShareHistory"><span id="aiHistoryLabel"></span></label>
+    <label id="aiParkingOption" hidden><input type="checkbox" id="aiShareParking"><span>Ta med parkeringssteder, adresser, priser og avstander.<small>Dette kan vise hvilket område du er i.</small></span></label>
+    <p id="aiConsentNote">Gjelder kun denne gangen. GPS-posisjonen din legges ikke ved.</p>
+   </div>
+   <div class="ai-consent-actions">
+    <button id="aiConsentCancel" type="button" class="btn outline" autofocus>Avbryt</button>
+    <button id="aiConsentAllow" type="button" class="btn">Tillat og send</button>
+   </div>
+  </dialog>
  </section>`;
 }
 function navIcon(id: string) {

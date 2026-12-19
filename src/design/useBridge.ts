@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useParking } from '../state/ParkingProvider';
 import { searchAddresses } from '../services/data';
 import { designData } from './adapter';
+import { approvedAiRequest } from '../services/aiRequest';
 import { authErrorMessage, deleteCurrentAccount, firebaseConfigured, loginWithEmail, logoutUser, observeAuth, registerWithEmail, resetPassword } from '../services/firebase';
 
 const AI_ENDPOINT = process.env.EXPO_PUBLIC_PARKSMART_AI_URL?.trim();
@@ -191,8 +192,12 @@ export function useDesignBridge(send: (packet: unknown) => void) {
     }
     if(packet.type==='aiAsk'){
       const requestId=typeof packet.requestId==='string'?packet.requestId.slice(0,100):'ai';
+      const approved = approvedAiRequest(packet);
+      if (!approved) {
+        send({type:'aiError',requestId,message:'Ingenting ble sendt. Bekreft hva du vil dele med Google Gemini.'});
+        return;
+      }
       if(!AI_ENDPOINT){send({type:'aiError',requestId,message:'AI er ikke konfigurert ennå. Legg EXPO_PUBLIC_PARKSMART_AI_URL i .env og start Expo på nytt.'});return;}
-      if(typeof packet.question!=='string'||packet.question.trim().length===0){send({type:'aiError',requestId,message:'Skriv et spørsmål først.'});return;}
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),18000);
       try{
@@ -200,14 +205,7 @@ export function useDesignBridge(send: (packet: unknown) => void) {
           method:'POST',
           headers:{'Content-Type':'application/json'},
           signal:controller.signal,
-          body:JSON.stringify({
-            question:packet.question.trim().slice(0,500),
-            history:Array.isArray(packet.history)?packet.history.slice(-8):[],
-            imageDataUrl:typeof packet.imageDataUrl==='string'&&packet.imageDataUrl.startsWith('data:image/')?packet.imageDataUrl:null,
-            latitude:typeof packet.latitude==='number'?packet.latitude:null,
-            longitude:typeof packet.longitude==='number'?packet.longitude:null,
-            parking:Array.isArray(packet.parking)?packet.parking.slice(0,8):[]
-          })
+          body:JSON.stringify(approved)
         });
         const result=await response.json() as {answer?:unknown;parkingIds?:unknown;signCode?:unknown;error?:unknown};
         if(!response.ok)throw new Error(typeof result.error==='string'?result.error:'AI-tjenesten svarte med en feil.');
@@ -224,10 +222,13 @@ export function useDesignBridge(send: (packet: unknown) => void) {
     if(packet.type==='photo'){
       if(picking.current)return;picking.current=true;
       try{
-        if(packet.camera){const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){send({type:'photoError',message:'Kameratilgang ble ikke gitt. Du kan velge fra bilder.'});return;}}
+        if(packet.camera){const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){send({type:'photoError',target:packet.target,message:'Kameratilgang ble ikke gitt. Du kan velge fra bilder.'});return;}}
         const options:ImagePicker.ImagePickerOptions={mediaTypes:['images'],base64:true,quality:0.6,allowsEditing:false};
         const result=packet.camera?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
-        if(!result.canceled&&result.assets[0]?.base64){const bytes=result.assets[0].base64;if(bytes.length>4500000)throw Error('Bildet er for stort. Velg et mindre bilde.');send({type:'photo',target:packet.target==='ai'?'ai':'sign',dataUrl:`data:image/jpeg;base64,${bytes}`});}
+        if(result.canceled){send({type:'photoCanceled',target:packet.target});return;}
+        const bytes=result.assets[0]?.base64;
+        if(!bytes || bytes.length>4500000)throw Error('Velg et mindre bilde.');
+        send({type:'photo',target:packet.target==='ai'?'ai':'sign',dataUrl:`data:image/jpeg;base64,${bytes}`});
       }catch{send({type:'photoError',target:packet.target==='ai'?'ai':'sign',message:'Bildet kunne ikke åpnes. Prøv et mindre JPG-bilde.'});}finally{picking.current=false;}
     }
   };

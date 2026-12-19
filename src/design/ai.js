@@ -1,15 +1,17 @@
-/* global PARKING_DATA, SIGN_GUIDE, appOpenDetails, appPerson, nativeSend, requestHomeLocation, go, openGuideSign */
+/* global PARKING_DATA, SIGN_GUIDE, appOpenDetails, appPerson, nativeSend, requestHomeLocation, go, openGuideSign, prepareSignImage */
 /* ParkSmart AI presentation layer. The native host owns networking and secrets. */
 (() => {
   let imageDataUrl = null;
   let busy = false;
   let requestNumber = 0;
   let pendingLocationQuestion = null;
+  let pendingConsent = null;
+  let sessionUid = '';
+  let sessionVersion = 0;
   let lastParkingIds = [];
   let lastParkingOrigin = null;
-  const history = [];
+  const history = []; // Only successful Gemini exchanges, never local searches or drafts.
   const requestTimers = new Map();
-  const expiredRequests = new Set();
   const signRequests = new Set();
   const osloAreas = [
     ['Grønland', 59.9127, 10.7600, ['grønland']],
@@ -69,6 +71,8 @@
 
   const messages = () => document.getElementById('aiMessages');
   const input = () => document.getElementById('aiInput');
+  const byId = id => document.getElementById(id);
+  const consentDialog = byId('aiConsent');
 
   function resetDocumentScroll() {
     window.scrollTo(0, 0);
@@ -238,7 +242,6 @@
     if (!parking.length) {
       const answer = 'Jeg fant ingen registrert ' + kind + (area ? ' rundt ' + area.name : ' rundt posisjonen din') + '. Prøv kartet eller fjern noen av filtrene.';
       addMessage('assistant', answer);
-      history.push({ role: 'assistant', text: answer });
       return true;
     }
 
@@ -251,41 +254,97 @@
     lastParkingIds = parking.slice(0, 3).map(place => place.id);
     lastParkingOrigin = origin;
     if (result) addParkingCards(result.bubble, lastParkingIds, origin);
-    history.push({ role: 'assistant', text: answer.slice(0, 1500) });
-    if (history.length > 12) history.splice(0, history.length - 12);
     return true;
   }
 
-  function sendQuestion(question) {
-    if (answerParkingSearchLocally(question)) {
-      window.removeAiPhoto();
-      setBusy(false);
-      return;
-    }
-    const signOnly = !!imageDataUrl || /\b(?:parkerings)?skilt(?:et|ene)?\b|underskilt|trafikkskilt/.test(question.toLocaleLowerCase('nb-NO'));
+  function reviewQuestion(question, photo, fromScan = false) {
+    if (busy || pendingConsent) return;
+    const signOnly = !!photo || /\b(?:parkerings)?skilt(?:et|ene)?\b|underskilt|trafikkskilt/.test(question.toLocaleLowerCase('nb-NO'));
     const parking = signOnly ? [] : relevantParking(question);
+    const previous = photo ? [] : history.slice(-8);
+    // Freeze what the user reviews. A fresh GPS fix or an incoming message
+    // must not change the contents of a request while the dialog is open.
+    pendingConsent = { question, photo, parking, previous, signOnly, fromScan };
+    byId('aiConsentPurpose').textContent = photo
+      ? 'ParkSmart sender bildet og spørsmålet via Cloudflare til Google Gemini for å tolke skiltet. Unngå ansikter og bilskilt.'
+      : 'ParkSmart sender spørsmålet via Cloudflare til Google Gemini for å gi deg et svar.';
+    byId('aiConsentQuestion').textContent = question;
+    byId('aiConsentImage').hidden = !photo;
+    if (photo) byId('aiConsentImage').src = photo;
+    byId('aiHistoryOption').hidden = !previous.length;
+    byId('aiHistoryLabel').textContent = 'Ta med de siste ' + previous.length + ' meldingene fra Gemini-chatten (kun tekst).';
+    byId('aiParkingOption').hidden = !parking.length;
+    byId('aiShareHistory').checked = false;
+    byId('aiShareParking').checked = false;
+    consentDialog.showModal();
+    consentDialog.querySelector('.ai-consent-body').scrollTop = 0;
+  }
+
+  function closeConsent() {
+    pendingConsent = null;
+    byId('aiConsentImage').removeAttribute('src');
+    byId('aiConsentQuestion').textContent = '';
+    byId('aiShareHistory').checked = false;
+    byId('aiShareParking').checked = false;
+    if (consentDialog.open) consentDialog.close();
+  }
+
+  function declineConsent() {
+    const scan = pendingConsent?.fromScan;
+    closeConsent();
+    if (scan) go('scan');
+  }
+
+  byId('aiConsentCancel').addEventListener('click', declineConsent);
+  consentDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    declineConsent();
+  });
+  byId('aiConsentAllow').addEventListener('click', async event => {
+    if (!event.isTrusted || busy || !pendingConsent || !consentDialog.open) return;
+    const { question, photo, parking, previous, signOnly, fromScan } = pendingConsent;
+    const shareHistory = previous.length > 0 && byId('aiShareHistory').checked;
+    const shareParking = parking.length > 0 && byId('aiShareParking').checked;
+    const version = sessionVersion;
+    closeConsent();
+    setBusy(true);
+
+    // Re-encode only the visible pixels, excluding the original photo metadata.
+    let attachment = null;
+    if (photo) {
+      try { attachment = await prepareSignImage(photo); }
+      catch {
+        if (version !== sessionVersion) return;
+        setBusy(false);
+        addMessage('assistant', 'Bildet kunne ikke klargjøres. Ingenting ble sendt. Prøv et mindre bilde.', { error: true });
+        return;
+      }
+    }
+    if (version !== sessionVersion) return;
+    if (!fromScan) {
+      input().value = '';
+      window.removeAiPhoto();
+    }
+    addMessage('user', question, { imageDataUrl: attachment });
     const requestId = 'ai-' + Date.now() + '-' + (++requestNumber);
     if (signOnly) signRequests.add(requestId);
-    const waiting = addMessage('assistant', signOnly ? 'Analyserer skiltet …' : 'Sjekker parkeringsdataene …', { loading: true });
+    const waiting = addMessage('assistant', signOnly ? 'Analyserer skiltet …' : 'Venter på svar fra Gemini …', { loading: true });
     if (waiting) waiting.row.dataset.requestId = requestId;
-    requestTimers.set(requestId, setTimeout(() => {
-      requestTimers.delete(requestId);
-      expiredRequests.add(requestId);
-      receiveAiError({ requestId, message: 'AI-tjenesten brukte for lang tid. Prøv igjen.', watchdog: true });
-    }, 20000));
-    setBusy(true);
+    const timer = setTimeout(() => {
+      receiveAiError({ requestId, message: 'AI-tjenesten brukte for lang tid. Prøv igjen.' });
+    }, 20000);
+    requestTimers.set(requestId, { timer, question });
     const sent = nativeSend({
       type: 'aiAsk',
       requestId,
       question,
-      history: history.slice(-8),
-      imageDataUrl,
-      latitude: appPerson ? appPerson[0] : null,
-      longitude: appPerson ? appPerson[1] : null,
-      parking
+      consent: { provider: 'google-gemini', requestId, approved: true, photo: !!attachment, history: shareHistory, parking: shareParking },
+      ...(attachment ? { imageDataUrl: attachment } : {}),
+      ...(shareHistory ? { history: previous } : {}),
+      ...(shareParking ? { parking } : {})
     });
     if (!sent) receiveAiError({ requestId, message: 'AI krever at appen kjøres gjennom Expo. Start appen med npx expo start --clear.' });
-  }
+  });
 
   function formatDistance(place, origin = appPerson) {
     if (!Array.isArray(origin) || !place || !Array.isArray(place.center)) return '';
@@ -372,8 +431,9 @@
 
   function receiveAiResult(packet) {
     const requestId = String(packet.requestId || '');
-    if (expiredRequests.has(requestId)) { expiredRequests.delete(requestId); return; }
-    clearTimeout(requestTimers.get(requestId));
+    const request = requestTimers.get(requestId);
+    if (!request) return;
+    clearTimeout(request.timer);
     requestTimers.delete(requestId);
     const waiting = document.querySelector('[data-request-id="' + CSS.escape(requestId) + '"]');
     if (waiting) waiting.remove();
@@ -383,16 +443,16 @@
     if (result && signOnly) addSignGuideCard(result.bubble, answer, packet.signCode);
     if (result && !signOnly) addParkingCards(result.bubble, packet.parkingIds);
     if (!signOnly && Array.isArray(packet.parkingIds) && packet.parkingIds.length) lastParkingIds = packet.parkingIds.slice(0, 3);
-    history.push({ role: 'assistant', text: answer.slice(0, 1500) });
-    if (history.length > 12) history.splice(0, history.length - 12);
-    window.removeAiPhoto();
+    history.push({ role: 'user', text: request.question }, { role: 'assistant', text: answer.slice(0, 1500) });
+    if (history.length > 8) history.splice(0, history.length - 8);
     setBusy(false);
   }
 
   function receiveAiError(packet) {
     const requestId = String(packet.requestId || '');
-    if (expiredRequests.has(requestId) && !packet.watchdog) { expiredRequests.delete(requestId); return; }
-    clearTimeout(requestTimers.get(requestId));
+    const request = requestTimers.get(requestId);
+    if (!request) return;
+    clearTimeout(request.timer);
     requestTimers.delete(requestId);
     signRequests.delete(requestId);
     const waiting = document.querySelector('[data-request-id="' + CSS.escape(requestId) + '"]');
@@ -403,36 +463,37 @@
 
   window.submitAiQuestion = event => {
     if (event) event.preventDefault();
-    if (busy) return;
+    if (busy || pendingConsent) return;
     const question = (input()?.value || '').trim();
     if (!question && !imageDataUrl) return;
     const finalQuestion = question || 'Hva betyr parkeringsskiltet på bildet?';
-    const attachedImage = imageDataUrl;
-    addMessage('user', finalQuestion, { imageDataUrl: attachedImage });
-    history.push({ role: 'user', text: finalQuestion.slice(0, 500) });
-    if (input()) {
-      input().value = '';
-      input().blur();
-    }
-    hideAiPhotoPreview();
+    input().blur();
     setKeyboardLayout(false);
+    if (imageDataUrl || !isParkingSearchQuestion(finalQuestion)) {
+      reviewQuestion(finalQuestion, imageDataUrl);
+      return;
+    }
+    // A local search can wait for GPS, but can never fall through to Gemini.
+    addMessage('user', finalQuestion);
+    input().value = '';
     if (needsLocation(finalQuestion) && !appPerson) {
       pendingLocationQuestion = finalQuestion;
       addMessage('assistant', 'Jeg trenger posisjonen din for å finne nærmeste plass. Godkjenn posisjon, så fortsetter jeg automatisk.');
       requestHomeLocation();
       return;
     }
-    sendQuestion(finalQuestion);
+    answerParkingSearchLocally(finalQuestion);
   };
 
   window.askAiSuggestion = question => {
-    if (!input() || busy) return;
+    if (!input() || busy || pendingConsent) return;
     input().value = question;
     window.submitAiQuestion();
   };
 
   window.pickAiPhoto = camera => {
-    if (busy) return;
+    if (busy || pendingConsent) return;
+    window.scanAiPending = false;
     if (!nativeSend({ type: 'photo', camera: camera !== false, target: 'ai' })) {
       addMessage('assistant', 'Kameraet krever at appen kjøres gjennom Expo.', { error: true });
     }
@@ -460,15 +521,32 @@
   }
 
   window.analyzeSignPhotoWithAi = dataUrl => {
-    if (busy || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return;
-    receiveAiPhoto({ dataUrl });
+    if (busy || pendingConsent || typeof dataUrl !== 'string' || !/^(data:image\/|blob:)/.test(dataUrl)) return;
     go('ai');
-    if (input()) input().value = 'Forklar dette parkeringsskiltet. Les hovedskilt, underskilt, klokkeslett og eventuelle unntak.';
-    setTimeout(() => window.submitAiQuestion(), 80);
+    reviewQuestion('Forklar dette parkeringsskiltet. Les hovedskilt, underskilt, klokkeslett og eventuelle unntak.', dataUrl, true);
   };
 
   const receiveBeforeAi = window.ParkSmartNative.receive;
   window.ParkSmartNative.receive = packet => {
+    if (packet.type === 'back' && pendingConsent) { declineConsent(); return; }
+    if (packet.type === 'photoCanceled') { window.scanAiPending = false; return; }
+    if (packet.type === 'authState' && (packet.user?.uid || '') !== sessionUid) {
+      sessionUid = packet.user?.uid || '';
+      sessionVersion++;
+      closeConsent();
+      window.scanAiPending = false;
+      pendingLocationQuestion = null;
+      lastParkingIds = [];
+      lastParkingOrigin = null;
+      history.length = 0;
+      for (const request of requestTimers.values()) clearTimeout(request.timer);
+      requestTimers.clear();
+      signRequests.clear();
+      messages().querySelectorAll('.ai-message:not(:first-child)').forEach(row => row.remove());
+      input().value = '';
+      window.removeAiPhoto();
+      setBusy(false);
+    }
     if (packet.type === 'aiResult') { receiveAiResult(packet); return; }
     if (packet.type === 'aiError') { receiveAiError(packet); return; }
     if (packet.type === 'photo' && packet.target === 'ai') {
@@ -493,7 +571,7 @@
     if (packet.type === 'location' && pendingLocationQuestion) {
       const question = pendingLocationQuestion;
       pendingLocationQuestion = null;
-      setTimeout(() => sendQuestion(question), 50);
+      answerParkingSearchLocally(question);
     }
     if (packet.type === 'locationError' && pendingLocationQuestion) {
       pendingLocationQuestion = null;

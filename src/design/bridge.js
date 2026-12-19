@@ -347,7 +347,7 @@ chooseSignPhoto = function () {
     appOriginalChoose();
   }
 };
-useSignPhoto = function () {
+window.useSignPhoto = function () {
   if (!signPhotoURL) return;
   if (typeof window.analyzeSignPhotoWithAi === 'function') {
     window.analyzeSignPhotoWithAi(signPhotoURL);

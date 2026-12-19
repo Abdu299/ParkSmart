@@ -43,8 +43,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Velg et skiltbilde for forhåndsvisning.",
-          "cameraPermission": "Ta bilde av et skilt.",
+          "photosPermission": "Velg et bilde av et parkeringsskilt. ParkSmart spør før bildet deles med Google Gemini for tolking.",
+          "cameraPermission": "Ta bilde av et parkeringsskilt. ParkSmart spør før bildet deles med Google Gemini for tolking.",
           "microphonePermission": false
         }
       ],

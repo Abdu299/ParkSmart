@@ -19,12 +19,12 @@ Skann QR-koden med Kamera på iPhone eller Expo Go på Android. Telefonen og dat
 - Én felles bunnmeny med Hjem, Kart, AI-søk, Skilt og Profil er synlig på alle sidene, også i kartet, parkeringsdetaljer og skanning. Aktiv fane oppdateres når du bytter side.
 - Toppområdet har lik høyde, tydelige tilbakeknapper og riktig plass til telefonens statuslinje. På undersider fortsetter den mørke toppfargen bak statuslinjen; Hjem har lys statuslinjebakgrunn.
 - Hjem ber om posisjonstilgang. Der referansen viste «Oslo sentrum», vises brukerens sted fra telefonens posisjon og omvendt geokoding. Ved manglende stedsnavn vises koordinatene. Avslått tilgang merkes tydelig; trykk på feltet for å prøve igjen.
-- Profil og AI-søk er innloggingsplassholdere. Ingen faktisk innlogging eller AI-søk er aktivert.
+- Profil bruker Firebase Authentication. ParkSmart kan finne parkeringssteder lokalt. Før et spørsmål sendes via Cloudflare til Google Gemini, viser appen hva som skal deles og ber om tillatelse for den enkelte forespørselen.
 - Skiltguiden har nøyaktig de samme 298 skiltene, bildene, tekstene, søket, kategoriene og detaljsidene som den opplastede filen. Katalogen er bevart byte for byte.
 - Kartet bruker de faktiske parkeringsdataene og pris-/tidslogikken fra MVP-en, med bil/MC, flere samtidige filtre, priser for elbil/øvrig bil, nærmesteliste, kildelenker, adressekopiering og Google Maps-lenker.
 - Din posisjon vises med en rosa markør, hvit kant, halo og «DU ER HER». Den ligger over parkeringsmarkørene og beholder størrelsen ved zooming. «Min posisjon» henter posisjonen på nytt og sentrerer kartet.
 - Kartbakgrunnen er Kartverket/Leaflet, som i referansen. Dette erstatter den forrige native kartvisningen for å bevare samme utseende.
-- «Åpne kamera» og «Velg fra bilder» bruker systemets kamerabilde-/bildevelger på mobilen og viser bildet i referansens forhåndsvisning. Automatisk skiltanalyse er ikke tilkoblet. Bildet lastes ikke opp eller sendes til en AI-tjeneste.
+- «Skann skilt» viser bildet og spørsmålet før du velger «Tillat og send» eller «Avbryt». Du kan også slå opp skilt i skiltguiden uten å dele bilder.
 - Sykkel- og elsparkesykkelvalgene er beholdt visuelt. Parkeringsdataene i denne MVP-en dekker bil og MC; for de andre valgene vises en tydelig beskjed.
 
 ## Data og begrensninger

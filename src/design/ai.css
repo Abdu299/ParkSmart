@@ -214,6 +214,45 @@
   display: none;
 }
 
+#aiConsent {
+  width: min(395px, calc(100% - 28px));
+  max-height: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  color: #163344;
+  background: white;
+  border: 0;
+  border-radius: 22px;
+  box-shadow: 0 16px 60px rgba(4, 29, 45, .25);
+}
+#aiConsent[open] { display: flex; flex-direction: column; }
+#aiConsent::backdrop { background: rgba(7, 21, 32, .64); }
+#aiConsent [hidden] { display: none; }
+.ai-consent-body { overflow-y: auto; overscroll-behavior: contain; padding: 21px 20px 4px; }
+#aiConsent h3 { margin: 0 0 10px; font-size: 20px; line-height: 1.25; }
+#aiConsent p, #aiConsent label { margin: 0; font-size: 14px; line-height: 1.45; }
+.ai-consent-preview { margin: 14px 0; padding: 12px; background: #eff5fa; border-radius: 13px; }
+#aiConsentImage { display: block; width: 100%; max-height: 24vh; margin-bottom: 10px; object-fit: contain; }
+#aiConsentQuestion { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
+#aiConsent label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; min-height: 44px; }
+#aiConsent input { flex: 0 0 21px; width: 21px; height: 21px; margin: 0; accent-color: #0759d8; }
+#aiConsent small, #aiConsent #aiConsentNote { display: block; font-size: 13px; color: #496578; }
+#aiConsent #aiConsentNote { margin-top: 8px; }
+.ai-consent-actions { display: flex; gap: 10px; padding: 14px 18px 18px; }
+.ai-consent-actions button { flex: 1; padding: 10px 5px; font-size: 15px; min-height: 48px; }
+#aiConsent #aiConsentAllow { flex: 1.35; }
+@media (max-height: 620px) {
+  .ai-consent-body { padding: 15px 16px 2px; }
+  #aiConsent h3 { font-size: 18px; margin-bottom: 6px; }
+  .ai-consent-preview { padding: 9px; margin: 9px 0; }
+  #aiConsentImage { max-height: 18vh; }
+  .ai-consent-actions { padding: 10px 14px 14px; }
+}
+html[data-theme="dark"] #aiConsent { background: #192633; color: #eef5fa; }
+html[data-theme="dark"] .ai-consent-preview { background: #22374a; }
+html[data-theme="dark"] #aiConsent :is(small, #aiConsentNote) { color: #bccfdd; }
+
 .ai-photo img {
   width: 48px;
   height: 48px;

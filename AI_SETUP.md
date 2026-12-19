@@ -1,14 +1,18 @@
-# ParkSmart AI – gratis MVP
+# ParkSmart AI
 
-ParkSmart-appen sender spørsmål og eventuelle skiltbilder til en liten Cloudflare Worker. Workeren holder Gemini-nøkkelen hemmelig, sender bare relevante parkeringsdata videre og returnerer et strukturert svar til appen.
+Lokale parkeringssøk krever ingen deling med Gemini. Før hver ekstern forespørsel viser ParkSmart en forhåndsvisning. «Tillat og send» deler innholdet med Google Gemini via en Cloudflare Worker. «Avbryt» stopper forespørselen. Workeren holder Gemini-nøkkelen hemmelig.
 
-## 1. Lag en gratis Gemini-nøkkel
+Appen legger ikke ved GPS-koordinater. Ved tekstspørsmål kan brukeren velge å legge ved inntil åtte tidligere meldinger fra Gemini-chatten og opplysninger om inntil åtte parkeringssteder, inkludert adresser og avstander. Begge valgene starter avslått. Ved skiltanalyse sendes bare spørsmålet og en ny JPEG-kopi av bildet uten de opprinnelige metadataene.
+
+Før lansering i Norge må du sjekke [Googles vilkår for Gemini API](https://ai.google.dev/gemini-api/terms), særlig kravene til betalt tjeneste i EØS og aldersgrensene.
+
+## 1. Lag en Gemini-nøkkel
 
 1. Åpne [Google AI Studio](https://aistudio.google.com/app/apikey).
 2. Logg inn og velg **Create API key**.
 3. Kopier nøkkelen. Ikke legg den i Expo-appen, `.env` eller GitHub.
 
-## 2. Publiser den gratis backenden
+## 2. Publiser backenden
 
 Fra rotmappen til ParkSmart:
 
