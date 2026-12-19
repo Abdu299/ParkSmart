@@ -394,6 +394,14 @@ html[data-theme="dark"] #home .features + .card { background: #192b35; border-co
 .profile-action b { color: #7890a2; font-size: 22px; }
 .profile-action em { padding: 4px 7px; border-radius: 999px; background: #edf2f6; color: #6b8190; font-size: 9px; font-style: normal; font-weight: 800; white-space: nowrap; }
 .profile-action-soon:disabled { opacity: 1; cursor: default; }
+.profile-info { margin-top: 16px; padding: 4px 16px; }
+.profile-info .profile-action { border-bottom: 0; }
+.profile-info .profile-action:first-child { border-top: 0; }
+.profile-info .profile-action strong { margin: 0; line-height: 1.35; }
+.profile-info svg {
+  width: 21px; height: 21px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 .profile-action-danger strong { color: #a52e35; }
 .profile-action-danger > span:first-child { background: #ffeaeb; color: #b62d36; font-size: 23px; }
 .auth-profile .profile-logout { width: 100%; margin-top: 14px; }

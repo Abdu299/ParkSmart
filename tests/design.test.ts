@@ -62,6 +62,19 @@ test('Every original page is retained with profile login and a working AI chat s
  assert.ok(output.includes('LEDIGE LÅSER'));
 });
 
+test('Privacy and customer support are disabled profile buttons in that order', () => {
+ const group = output.match(/<div class="auth-card profile-info"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+ const buttons = [...group.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+ assert.deepEqual(buttons.map(([, , body]) => body.match(/<strong>(.*?)<\/strong>/)?.[1]),
+  ['Personvern', 'Hjelp og kundeservice']);
+ for (const [, attributes] of buttons) {
+  assert.match(attributes, /type="button"/);
+  assert.match(attributes, /\bdisabled\b/);
+  assert.match(attributes, /\bprofile-action-soon\b/);
+  assert.doesNotMatch(attributes, /onclick|href/);
+ }
+});
+
 test('Only confirmed account deletion removes local favorites, even after sign-out', () => {
  const storage = new Map([['parksmart-favorites:first', '[]'], ['parksmart-favorites:second', '[]']]);
  const window = {

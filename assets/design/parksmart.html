@@ -1073,6 +1073,14 @@ html[data-theme="dark"] #home .features + .card { background: #192b35; border-co
 .profile-action b { color: #7890a2; font-size: 22px; }
 .profile-action em { padding: 4px 7px; border-radius: 999px; background: #edf2f6; color: #6b8190; font-size: 9px; font-style: normal; font-weight: 800; white-space: nowrap; }
 .profile-action-soon:disabled { opacity: 1; cursor: default; }
+.profile-info { margin-top: 16px; padding: 4px 16px; }
+.profile-info .profile-action { border-bottom: 0; }
+.profile-info .profile-action:first-child { border-top: 0; }
+.profile-info .profile-action strong { margin: 0; line-height: 1.35; }
+.profile-info svg {
+  width: 21px; height: 21px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 .profile-action-danger strong { color: #a52e35; }
 .profile-action-danger > span:first-child { background: #ffeaeb; color: #b62d36; font-size: 23px; }
 .auth-profile .profile-logout { width: 100%; margin-top: 14px; }
@@ -2457,6 +2465,16 @@ html.ai-keyboard-open .ai-messages {
      <button class="btn outline profile-logout" type="button" onclick="logoutParkSmart()">Logg ut</button>
     </section>
     <p id="authProfileStatus" class="auth-status" role="status" aria-live="polite"></p>
+   </div>
+   <div class="auth-card profile-info" role="group" aria-label="Informasjon og hjelp">
+    <button id="privacyButton" class="profile-action profile-action-soon" type="button" disabled>
+     <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.2 8 10 4.5-1.8 8-5 8-10V6z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></svg></span>
+     <strong>Personvern</strong><em>Kommer snart</em>
+    </button>
+    <button id="customerSupportButton" class="profile-action profile-action-soon" type="button" disabled>
+     <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v5a4 4 0 0 1-4 4h-4"/><rect x="3" y="11" width="4" height="7" rx="2"/><rect x="17" y="11" width="4" height="7" rx="2"/></svg></span>
+     <strong>Hjelp og kundeservice</strong><em>Kommer snart</em>
+    </button>
    </div>
   </div>
   <dialog id="deleteAccountDialog" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountInfo">
