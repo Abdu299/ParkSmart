@@ -39,7 +39,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Parker Oslo bruker posisjonen din for å vise parkering i nærheten.",
+          "locationWhenInUsePermission": "ParkSmart bruker posisjonen din for å vise parkering i nærheten.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }
