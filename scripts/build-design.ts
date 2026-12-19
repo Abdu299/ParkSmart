@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { designData } from '../src/design/adapter';
+import { profileLinks } from '../src/design/externalLinks';
 import type { Dataset } from '../src/domain/types';
 const dataset = JSON.parse(await readFile('src/data/parking-oslo.json','utf8')) as Dataset;
 let html = await readFile('assets/design/reference.html','utf8');
@@ -226,14 +227,14 @@ function authPage() {
     <p id="authProfileStatus" class="auth-status" role="status" aria-live="polite"></p>
    </div>
    <div class="auth-card profile-info" role="group" aria-label="Informasjon og hjelp">
-    <button id="privacyButton" class="profile-action profile-action-soon" type="button" disabled>
+    <a id="privacyButton" class="profile-action" href="${profileLinks.privacy}" target="_blank" rel="noopener noreferrer">
      <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.2 8 10 4.5-1.8 8-5 8-10V6z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></svg></span>
-     <strong>Personvern</strong><em>Kommer snart</em>
-    </button>
-    <button id="customerSupportButton" class="profile-action profile-action-soon" type="button" disabled>
+     <strong>Personvern</strong><b aria-hidden="true">›</b>
+    </a>
+    <a id="customerSupportButton" class="profile-action" href="${profileLinks.support}" target="_blank" rel="noopener noreferrer">
      <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v5a4 4 0 0 1-4 4h-4"/><rect x="3" y="11" width="4" height="7" rx="2"/><rect x="17" y="11" width="4" height="7" rx="2"/></svg></span>
-     <strong>Hjelp og kundeservice</strong><em>Kommer snart</em>
-    </button>
+     <strong>Hjelp og kundeservice</strong><b aria-hidden="true">›</b>
+    </a>
    </div>
   </div>
   <dialog id="deleteAccountDialog" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountInfo">

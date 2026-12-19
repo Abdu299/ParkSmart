@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useParking } from '../state/ParkingProvider';
 import { searchAddresses } from '../services/data';
 import { designData } from './adapter';
+import { isAllowedExternalLink } from './externalLinks';
 import { approvedAiRequest } from '../services/aiRequest';
 import { authErrorMessage, deleteCurrentAccount, firebaseConfigured, loginWithEmail, logoutUser, observeAuth, registerWithEmail, resetPassword } from '../services/firebase';
 
@@ -45,7 +46,6 @@ export function useDesignBridge(send: (packet: unknown) => void) {
   const bikeBusy = useRef(false);
   const bikeFetchedAt = useRef(0);
   const authUser = useRef<{uid:string;email:string}|null>(null);
-  const allowedHosts = ['www.google.com','www.oslo.kommune.no','geodata.bymoslo.no','parkreg-open.atlas.vegvesen.no','www.vegvesen.no','lovdata.no','www.kartverket.no','oslobysykkel.no','www.oslobysykkel.no'];
   const publish = useCallback(() => {
     if (!ready.current) return;
     const items = designData(data);
@@ -163,7 +163,11 @@ export function useDesignBridge(send: (packet: unknown) => void) {
       catch{send({type:'copyDone',message:'Handlingen kunne ikke fullføres. Prøv igjen.'});}return;
     }
     if(packet.type==='external'&&typeof packet.url==='string'){
-      try{const url=new URL(packet.url);if(url.protocol==='https:'&&allowedHosts.includes(url.hostname))await Linking.openURL(url.toString());}catch{}return;
+      try {
+        const url = new URL(packet.url);
+        if (isAllowedExternalLink(url)) await Linking.openURL(url.href);
+      } catch {}
+      return;
     }
     if(packet.type==='authLogin'||packet.type==='authRegister'||packet.type==='authReset'||packet.type==='authLogout'||packet.type==='authDelete'){
       if(authBusy.current)return;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { isAllowedExternalLink } from '../src/design/externalLinks';
 const source=readFileSync(new URL('../assets/design/reference.html',import.meta.url),'utf8');
 const output=readFileSync(new URL('../assets/design/parksmart.html',import.meta.url),'utf8');
 function signs(html:string){return [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.startsWith('const SIGN_GUIDE='));}
@@ -62,17 +63,32 @@ test('Every original page is retained with profile login and a working AI chat s
  assert.ok(output.includes('LEDIGE LÅSER'));
 });
 
-test('Privacy and customer support are disabled profile buttons in that order', () => {
+test('Profile links open the correct public privacy and support pages in order', () => {
  const group = output.match(/<div class="auth-card profile-info"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
- const buttons = [...group.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
- assert.deepEqual(buttons.map(([, , body]) => body.match(/<strong>(.*?)<\/strong>/)?.[1]),
-  ['Personvern', 'Hjelp og kundeservice']);
- for (const [, attributes] of buttons) {
-  assert.match(attributes, /type="button"/);
-  assert.match(attributes, /\bdisabled\b/);
-  assert.match(attributes, /\bprofile-action-soon\b/);
-  assert.doesNotMatch(attributes, /onclick|href/);
- }
+ const links = [...group.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
+ assert.doesNotMatch(group, /Kommer snart|disabled|profile-action-soon/);
+ const destinations = links.map(([, attributes, body]) => {
+  const href = attributes.match(/href="([^"]+)"/)?.[1];
+  assert.ok(href && isAllowedExternalLink(new URL(href)));
+  assert.match(attributes, /target="_blank"/);
+  assert.match(attributes, /rel="noopener noreferrer"/);
+  return [body.match(/<strong>(.*?)<\/strong>/)?.[1], href];
+ });
+ assert.deepEqual(destinations, [
+  ['Personvern', 'https://smarkpark-phi.vercel.app/vilkar-og-personvern'],
+  ['Hjelp og kundeservice', 'https://smarkpark-phi.vercel.app/hjelp'],
+ ]);
+});
+
+test('Only the two exact ParkSmart pages are added to the external link allowlist', () => {
+ for (const url of [
+  'http://smarkpark-phi.vercel.app/hjelp',
+  'https://smarkpark-phi.vercel.app/other',
+  'https://smarkpark-phi.vercel.app/hjelp?redirect=elsewhere',
+  'https://smarkpark-phi.vercel.app.example.com/hjelp',
+  'https://other.vercel.app/hjelp',
+ ]) assert.equal(isAllowedExternalLink(new URL(url)), false, url);
+ assert.ok(isAllowedExternalLink(new URL('https://www.oslo.kommune.no/parkering/')));
 });
 
 test('Only confirmed account deletion removes local favorites, even after sign-out', () => {

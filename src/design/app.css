@@ -395,7 +395,7 @@ html[data-theme="dark"] #home .features + .card { background: #192b35; border-co
 .profile-action em { padding: 4px 7px; border-radius: 999px; background: #edf2f6; color: #6b8190; font-size: 9px; font-style: normal; font-weight: 800; white-space: nowrap; }
 .profile-action-soon:disabled { opacity: 1; cursor: default; }
 .profile-info { margin-top: 16px; padding: 4px 16px; }
-.profile-info .profile-action { border-bottom: 0; }
+.profile-info .profile-action { border-bottom: 0; text-decoration: none; }
 .profile-info .profile-action:first-child { border-top: 0; }
 .profile-info .profile-action strong { margin: 0; line-height: 1.35; }
 .profile-info svg {
