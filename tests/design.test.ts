@@ -23,7 +23,7 @@ test('Every original page is retained with profile login and a working AI chat s
  assert.ok(output.includes('Favorittplasser'));assert.ok(output.includes('Ingen favorittplasser funnet'));
  assert.ok(output.includes("setParkSmartTheme('system')"));assert.ok(output.includes("setProfileVehicle('MC')"));
  assert.ok(output.includes('resetSignedInPassword()'));
- assert.ok(output.includes('Personlige opplysninger'));assert.ok(output.includes('Slett konto'));
+ assert.ok(output.includes('Slett konto'));
  assert.match(output, /<button id="deleteAccountButton" (?![^>]*disabled)[^>]*aria-controls="deleteAccountDialog"/);
  assert.ok(output.includes('id="deleteAccountPassword" type="password" autocomplete="current-password"'));
  assert.ok(output.includes('id="cancelDeleteAccount"'));assert.ok(output.includes('Slett permanent'));
@@ -61,6 +61,15 @@ test('Every original page is retained with profile login and a working AI chat s
  assert.ok(output.includes("packet.type === 'bikeData'"));
  assert.ok(output.includes('SYKLER Å HENTE'));
  assert.ok(output.includes('LEDIGE LÅSER'));
+});
+
+test('The signed-in profile keeps account controls without unfinished personal details', () => {
+ const profile = output.match(/<div id="authSignedIn"[\s\S]*?id="authProfileStatus"/)?.[0] ?? '';
+ assert.match(profile, /id="authUserEmail"/);
+ assert.match(profile, /Endre passord/);
+ assert.match(profile, /Slett konto/);
+ assert.match(profile, /Logg ut/);
+ assert.doesNotMatch(profile, /Personlige opplysninger|Kommer snart|profile-action-soon/i);
 });
 
 test('Profile links open the correct public privacy and support pages in order', () => {

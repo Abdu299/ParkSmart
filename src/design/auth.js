@@ -19,7 +19,7 @@
 
   function setBusy(value) {
     busy = value;
-    document.querySelectorAll('#profile input, #profile button:not(.profile-action-soon)').forEach(element => { element.disabled = value; });
+    document.querySelectorAll('#profile input, #profile button').forEach(element => { element.disabled = value; });
     byId('confirmDeleteAccount').textContent = value ? 'Sletter …' : 'Slett permanent';
     document.querySelectorAll('#profile .auth-submit').forEach(button => {
       if (!button.dataset.label) button.dataset.label = button.textContent;

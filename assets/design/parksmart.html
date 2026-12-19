@@ -1071,8 +1071,6 @@ html[data-theme="dark"] #home .features + .card { background: #192b35; border-co
 .profile-action strong { margin-bottom: 3px; font-size: 13px; }
 .profile-action small { color: #6b8190; font-size: 10px; line-height: 1.4; }
 .profile-action b { color: #7890a2; font-size: 22px; }
-.profile-action em { padding: 4px 7px; border-radius: 999px; background: #edf2f6; color: #6b8190; font-size: 9px; font-style: normal; font-weight: 800; white-space: nowrap; }
-.profile-action-soon:disabled { opacity: 1; cursor: default; }
 .profile-info { margin-top: 16px; padding: 4px 16px; }
 .profile-info .profile-action { border-bottom: 0; text-decoration: none; }
 .profile-info .profile-action:first-child { border-top: 0; }
@@ -1133,7 +1131,6 @@ html[data-theme="dark"] .profile-segments button.selected { background: #263e57;
 html[data-theme="dark"] .profile-vehicle-choice button.selected { background: #315f75; color: white; }
 html[data-theme="dark"] .profile-action { border-color: #304253; color: #e5edf5; }
 html[data-theme="dark"] .profile-action > span:first-child { background: #233c5b; color: #a8ccff; }
-html[data-theme="dark"] .profile-action em { background: #26333e; color: #abbecd; }
 html[data-theme="dark"] .profile-action-danger strong { color: #ff9ea4; }
 html[data-theme="dark"] .profile-action-danger > span:first-child { background: #46262b; color: #ff9ea4; }
 .parking-popup-title, .parking-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -1730,7 +1727,8 @@ html[data-theme="dark"] #home .home-v3-evening small { color: #9fb1bf; }
   background: #eaf3ff;
   color: #1769d2;
 }
-#profile .profile-action:nth-of-type(2) > span:first-child {
+#profile button.profile-action:not(.profile-action-danger) > span:first-child,
+#profile .profile-info .profile-action:last-child > span:first-child {
   background: #e6f7f1;
   color: #08745e;
 }
@@ -2459,7 +2457,6 @@ html.ai-keyboard-open .ai-messages {
     </section>
     <section class="profile-section" aria-labelledby="accountTitle">
      <div class="profile-section-title"><div><small>SIKKERHET</small><h3 id="accountTitle">Konto</h3></div></div>
-     <button class="profile-action profile-action-soon" type="button" disabled><span>♙</span><span><strong>Personlige opplysninger</strong><small>Navn, kontaktinformasjon og kontodetaljer</small></span><em>Kommer snart</em></button>
      <button class="profile-action" type="button" onclick="resetSignedInPassword()"><span>✉</span><span><strong>Endre passord</strong><small>Få tilsendt en sikker lenke på e-post</small></span><b>›</b></button>
      <button id="deleteAccountButton" class="profile-action profile-action-danger" type="button" aria-haspopup="dialog" aria-controls="deleteAccountDialog"><span aria-hidden="true">×</span><span><strong>Slett konto</strong><small>Fjern kontoen og favorittene dine permanent</small></span><b aria-hidden="true">›</b></button>
      <button class="btn outline profile-logout" type="button" onclick="logoutParkSmart()">Logg ut</button>
@@ -4391,7 +4388,7 @@ go('home');
 
   function setBusy(value) {
     busy = value;
-    document.querySelectorAll('#profile input, #profile button:not(.profile-action-soon)').forEach(element => { element.disabled = value; });
+    document.querySelectorAll('#profile input, #profile button').forEach(element => { element.disabled = value; });
     byId('confirmDeleteAccount').textContent = value ? 'Sletter …' : 'Slett permanent';
     document.querySelectorAll('#profile .auth-submit').forEach(button => {
       if (!button.dataset.label) button.dataset.label = button.textContent;
