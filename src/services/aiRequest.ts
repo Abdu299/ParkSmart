@@ -1,3 +1,5 @@
+export const AI_PROVIDER = 'cloudflare-gemma-4';
+
 const placeFields = [
   'id', 'name', 'address', 'type', 'distanceMeters', 'status', 'statusDetail',
   'isFreeNow', 'payment', 'maxStay', 'feeHours', 'regular', 'electric',
@@ -17,7 +19,7 @@ function pickFields(value: unknown, fields: readonly string[]) {
 export function approvedAiRequest(packet: Record<string, unknown>) {
   if (!packet.consent || typeof packet.consent !== 'object') return null;
   const consent = packet.consent as Record<string, unknown>;
-  if (consent.provider !== 'google-gemini' || consent.approved !== true ||
+  if (consent.provider !== AI_PROVIDER || consent.approved !== true ||
       typeof packet.requestId !== 'string' || !packet.requestId ||
       consent.requestId !== packet.requestId) return null;
 

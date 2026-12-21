@@ -7,10 +7,11 @@ import { useParking } from '../state/ParkingProvider';
 import { searchAddresses } from '../services/data';
 import { designData } from './adapter';
 import { isAllowedExternalLink } from './externalLinks';
+import { createAiClient } from '../services/aiClient';
 import { approvedAiRequest } from '../services/aiRequest';
 import { authErrorMessage, deleteCurrentAccount, firebaseConfigured, loginWithEmail, logoutUser, observeAuth, registerWithEmail, resetPassword } from '../services/firebase';
 
-const AI_ENDPOINT = process.env.EXPO_PUBLIC_PARKSMART_AI_URL?.trim();
+const askAi = createAiClient(process.env.EXPO_PUBLIC_PARKSMART_AI_URL);
 const BIKE_INFORMATION_URL = 'https://gbfs.urbansharing.com/oslobysykkel.no/station_information.json';
 const BIKE_STATUS_URL = 'https://gbfs.urbansharing.com/oslobysykkel.no/station_status.json';
 
@@ -43,6 +44,7 @@ export function useDesignBridge(send: (packet: unknown) => void) {
   const locating = useRef(false);
   const searchVersion = useRef(0);
   const authBusy = useRef(false);
+  const aiPending = useRef<AbortController | null>(null);
   const bikeBusy = useRef(false);
   const bikeFetchedAt = useRef(0);
   const authUser = useRef<{uid:string;email:string}|null>(null);
@@ -60,7 +62,9 @@ export function useDesignBridge(send: (packet: unknown) => void) {
     if (!ready.current) return;
     send({type:'authState',configured:firebaseConfigured,user:authUser.current});
   },[send]);
+  useEffect(() => () => aiPending.current?.abort(), []);
   useEffect(() => observeAuth(user => {
+    if (user?.uid !== authUser.current?.uid) aiPending.current?.abort();
     authUser.current=user?{uid:user.uid,email:user.email||''}:null;
     publishAuth();
   }),[publishAuth]);
@@ -198,29 +202,24 @@ export function useDesignBridge(send: (packet: unknown) => void) {
       const requestId=typeof packet.requestId==='string'?packet.requestId.slice(0,100):'ai';
       const approved = approvedAiRequest(packet);
       if (!approved) {
-        send({type:'aiError',requestId,message:'Ingenting ble sendt. Bekreft hva du vil dele med Google Gemini.'});
+        send({type:'aiError',requestId,message:'Ingenting ble sendt. Bekreft hva du vil dele med Cloudflare.'});
         return;
       }
-      if(!AI_ENDPOINT){send({type:'aiError',requestId,message:'AI er ikke konfigurert ennå. Legg EXPO_PUBLIC_PARKSMART_AI_URL i .env og start Expo på nytt.'});return;}
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),18000);
-      try{
-        const response=await fetch(AI_ENDPOINT,{
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          signal:controller.signal,
-          body:JSON.stringify(approved)
-        });
-        const result=await response.json() as {answer?:unknown;parkingIds?:unknown;signCode?:unknown;error?:unknown};
-        if(!response.ok)throw new Error(typeof result.error==='string'?result.error:'AI-tjenesten svarte med en feil.');
-        if(typeof result.answer!=='string')throw new Error('AI-tjenesten ga et ugyldig svar.');
-        send({type:'aiResult',requestId,answer:result.answer,parkingIds:Array.isArray(result.parkingIds)?result.parkingIds.filter((id):id is string=>typeof id==='string').slice(0,3):[],signCode:typeof result.signCode==='string'?result.signCode:''});
-      }catch(error){
-        const raw=error instanceof Error?error.message:'';
-        const timedOut=error instanceof Error&&(error.name==='AbortError'||/cancel|abort|timed?\s*out/i.test(raw));
-        const message=timedOut?'AI-tjenesten brukte for lang tid. Prøv igjen.':raw||'AI-tjenesten svarte ikke. Prøv igjen om litt.';
-        send({type:'aiError',requestId,message});
-      }finally{clearTimeout(timeout);}
+      aiPending.current?.abort();
+      const controller = new AbortController();
+      aiPending.current = controller;
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      try {
+        const result = await askAi(approved, authUser.current?.uid, controller.signal);
+        if (!controller.signal.aborted) send({ type: 'aiResult', requestId, ...result });
+      } catch (error) {
+        const message = controller.signal.aborted ? 'AI-tjenesten brukte for lang tid. Prøv igjen.'
+          : error instanceof Error ? error.message : 'AI-tjenesten svarte ikke. Prøv igjen om litt.';
+        send({ type: 'aiError', requestId, message });
+      } finally {
+        clearTimeout(timeout);
+        if (aiPending.current === controller) aiPending.current = null;
+      }
       return;
     }
     if(packet.type==='photo'){

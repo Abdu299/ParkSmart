@@ -71,8 +71,9 @@ html = html
   .replace(/async function useSignPhoto\(\)\{[\s\S]*?(?=const signAnalysisBaseGo=go;)/, '')
   .replace(/<a id="analysisBilling"[^>]*>[^<]*<\/a>/, '')
   .replace("document.getElementById('analysisBilling').hidden=!billing;", '')
-  .replace('Bildet sendes til OpenAI for analyse. API-bruk kan koste penger.', 'Du får velge om du vil dele bildet med Google Gemini for tolking.')
-  .replace('Bildet sendes først når du velger «Analyser skiltet».', 'Du får se bildet før du velger om du vil dele det med Google Gemini.')
+  .replace('Math.min(1,2000/Math.max(image.naturalWidth,image.naturalHeight))', 'Math.min(1,1280/Math.max(image.naturalWidth,image.naturalHeight))')
+  .replace('Bildet sendes til OpenAI for analyse. API-bruk kan koste penger.', 'Du velger om Cloudflare får tolke bildet med Gemma 4.')
+  .replace('Bildet sendes først når du velger «Analyser skiltet».', 'Du får se bildet før du velger om du vil dele det med Cloudflare.')
   .replace('onclick="useSignPhoto()">Analyser skiltet', 'onclick="useSignPhoto()">Se hva som deles');
 if (html.includes("fetch('/api/analyze'")) throw new Error('Unexpected direct image upload in reference');
 const bridge = await readFile('src/design/bridge.js','utf8');
@@ -280,7 +281,7 @@ function aiPage() {
    </div>
    <div id="aiPhoto" class="ai-photo" hidden>
     <img id="aiPhotoImage" alt="Valgt parkeringsskilt">
-    <div><strong>Bilde klart</strong><small>Du får godkjenne deling med Google Gemini først.</small></div>
+    <div><strong>Bilde klart</strong><small>Du godkjenner deling med Cloudflare før bildet sendes.</small></div>
     <button type="button" onclick="removeAiPhoto()" aria-label="Fjern bildet">×</button>
    </div>
    <form class="ai-composer" onsubmit="submitAiQuestion(event)">
@@ -292,7 +293,7 @@ function aiPage() {
   </div>
   <dialog id="aiConsent" aria-labelledby="aiConsentTitle" aria-describedby="aiConsentPurpose aiConsentNote">
    <div class="ai-consent-body">
-    <h3 id="aiConsentTitle">Dele med Google Gemini?</h3>
+    <h3 id="aiConsentTitle">Dele med Cloudflare?</h3>
     <p id="aiConsentPurpose"></p>
     <div class="ai-consent-preview">
      <img id="aiConsentImage" alt="Skiltbildet du har valgt" hidden>
@@ -300,7 +301,7 @@ function aiPage() {
     </div>
     <label id="aiHistoryOption" hidden><input type="checkbox" id="aiShareHistory"><span id="aiHistoryLabel"></span></label>
     <label id="aiParkingOption" hidden><input type="checkbox" id="aiShareParking"><span>Ta med parkeringssteder, adresser, priser og avstander.<small>Dette kan vise hvilket område du er i.</small></span></label>
-    <p id="aiConsentNote">Gjelder kun denne gangen. GPS-posisjonen din legges ikke ved.</p>
+    <p id="aiConsentNote">Gjelder kun denne gangen. ParkSmart legger ikke ved GPS-koordinater eller konto-ID.</p>
    </div>
    <div class="ai-consent-actions">
     <button id="aiConsentCancel" type="button" class="btn outline" autofocus>Avbryt</button>

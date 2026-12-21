@@ -1,5 +1,5 @@
 /* global PARKING_DATA, SIGN_GUIDE, appOpenDetails, appPerson, nativeSend, requestHomeLocation, go, openGuideSign, prepareSignImage */
-/* ParkSmart AI presentation layer. The native host owns networking and secrets. */
+/* ParkSmart AI presentation layer. The native host owns networking. */
 (() => {
   let imageDataUrl = null;
   let busy = false;
@@ -10,7 +10,7 @@
   let sessionVersion = 0;
   let lastParkingIds = [];
   let lastParkingOrigin = null;
-  const history = []; // Only successful Gemini exchanges, never local searches or drafts.
+  const history = []; // Only successful AI exchanges, never local searches or drafts.
   const requestTimers = new Map();
   const signRequests = new Set();
   const osloAreas = [
@@ -266,13 +266,13 @@
     // must not change the contents of a request while the dialog is open.
     pendingConsent = { question, photo, parking, previous, signOnly, fromScan };
     byId('aiConsentPurpose').textContent = photo
-      ? 'ParkSmart sender bildet og spørsmålet via Cloudflare til Google Gemini for å tolke skiltet. Unngå ansikter og bilskilt.'
-      : 'ParkSmart sender spørsmålet via Cloudflare til Google Gemini for å gi deg et svar.';
+      ? 'ParkSmart sender bildet og spørsmålet til Cloudflare. Gemma 4 tolker skiltet der. Unngå ansikter og bilskilt.'
+      : 'ParkSmart sender spørsmålet til Cloudflare, som bruker Gemma 4 til å svare.';
     byId('aiConsentQuestion').textContent = question;
     byId('aiConsentImage').hidden = !photo;
     if (photo) byId('aiConsentImage').src = photo;
     byId('aiHistoryOption').hidden = !previous.length;
-    byId('aiHistoryLabel').textContent = 'Ta med de siste ' + previous.length + ' meldingene fra Gemini-chatten (kun tekst).';
+    byId('aiHistoryLabel').textContent = 'Ta med de siste ' + previous.length + ' meldingene fra AI-chatten (kun tekst).';
     byId('aiParkingOption').hidden = !parking.length;
     byId('aiShareHistory').checked = false;
     byId('aiShareParking').checked = false;
@@ -328,17 +328,17 @@
     addMessage('user', question, { imageDataUrl: attachment });
     const requestId = 'ai-' + Date.now() + '-' + (++requestNumber);
     if (signOnly) signRequests.add(requestId);
-    const waiting = addMessage('assistant', signOnly ? 'Analyserer skiltet …' : 'Venter på svar fra Gemini …', { loading: true });
+    const waiting = addMessage('assistant', signOnly ? 'Analyserer skiltet …' : 'Venter på svar fra Gemma 4 …', { loading: true });
     if (waiting) waiting.row.dataset.requestId = requestId;
     const timer = setTimeout(() => {
       receiveAiError({ requestId, message: 'AI-tjenesten brukte for lang tid. Prøv igjen.' });
-    }, 20000);
+    }, 32000);
     requestTimers.set(requestId, { timer, question });
     const sent = nativeSend({
       type: 'aiAsk',
       requestId,
       question,
-      consent: { provider: 'google-gemini', requestId, approved: true, photo: !!attachment, history: shareHistory, parking: shareParking },
+      consent: { provider: 'cloudflare-gemma-4', requestId, approved: true, photo: !!attachment, history: shareHistory, parking: shareParking },
       ...(attachment ? { imageDataUrl: attachment } : {}),
       ...(shareHistory ? { history: previous } : {}),
       ...(shareParking ? { parking } : {})
@@ -440,7 +440,11 @@
     const answer = typeof packet.answer === 'string' && packet.answer.trim() ? packet.answer.trim() : 'Jeg klarte ikke å lage et svar. Prøv å formulere spørsmålet på nytt.';
     const result = addMessage('assistant', answer);
     const signOnly = signRequests.delete(requestId);
-    if (result && signOnly) addSignGuideCard(result.bubble, answer, packet.signCode);
+    if (result && signOnly) {
+      // Avoid guessing a specific sign from uncertain text or a partial photo.
+      if (packet.confidence === 'low') addSignGuideCard(result.bubble, '', '');
+      else addSignGuideCard(result.bubble, answer, packet.signCode);
+    }
     if (result && !signOnly) addParkingCards(result.bubble, packet.parkingIds);
     if (!signOnly && Array.isArray(packet.parkingIds) && packet.parkingIds.length) lastParkingIds = packet.parkingIds.slice(0, 3);
     history.push({ role: 'user', text: request.question }, { role: 'assistant', text: answer.slice(0, 1500) });
@@ -454,10 +458,11 @@
     if (!request) return;
     clearTimeout(request.timer);
     requestTimers.delete(requestId);
-    signRequests.delete(requestId);
+    const signOnly = signRequests.delete(requestId);
     const waiting = document.querySelector('[data-request-id="' + CSS.escape(requestId) + '"]');
     if (waiting) waiting.remove();
-    addMessage('assistant', packet.message || 'AI-tjenesten svarte ikke. Prøv igjen om litt.', { error: true });
+    const result = addMessage('assistant', packet.message || 'AI-tjenesten svarte ikke. Prøv igjen om litt.', { error: true });
+    if (result && signOnly) addSignGuideCard(result.bubble, '', '');
     setBusy(false);
   }
 
@@ -473,7 +478,7 @@
       reviewQuestion(finalQuestion, imageDataUrl);
       return;
     }
-    // A local search can wait for GPS, but can never fall through to Gemini.
+    // A local search can wait for GPS, but can never fall through to the AI service.
     addMessage('user', finalQuestion);
     input().value = '';
     if (needsLocation(finalQuestion) && !appPerson) {

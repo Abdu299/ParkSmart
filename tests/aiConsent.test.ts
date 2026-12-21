@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { approvedAiRequest } from '../src/services/aiRequest';
 
-const consent = { provider: 'google-gemini', requestId: 'q1', approved: true };
+const consent = { provider: 'cloudflare-gemma-4', requestId: 'q1', approved: true };
 const question = 'Når gjelder regelen?';
 const request = {
   question, requestId: 'q1', latitude: 59.91, longitude: 10.75,
@@ -12,9 +12,9 @@ const request = {
   parking: [{ id: 'p1', address: 'Storgata', center: [59.91, 10.75], latitude: 59.91 }],
 };
 
-test('The network boundary rejects missing, declined or mismatched Gemini consent', () => {
+test('The network boundary rejects missing, declined or mismatched or outdated consent', () => {
   assert.equal(approvedAiRequest(request), null);
-  for (const change of [{ approved: false }, { provider: 'other' }, { requestId: 'q2' }]) {
+  for (const change of [{ approved: false }, { provider: 'other' }, { provider: 'google-gemini' }, { requestId: 'q2' }]) {
     assert.equal(approvedAiRequest({ ...request, consent: { ...consent, ...change } }), null);
   }
 });

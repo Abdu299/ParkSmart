@@ -19,7 +19,7 @@ Skann QR-koden med Kamera på iPhone eller Expo Go på Android. Telefonen og dat
 - Én felles bunnmeny med Hjem, Kart, AI-søk, Skilt og Profil er synlig på alle sidene, også i kartet, parkeringsdetaljer og skanning. Aktiv fane oppdateres når du bytter side.
 - Toppområdet har lik høyde, tydelige tilbakeknapper og riktig plass til telefonens statuslinje. På undersider fortsetter den mørke toppfargen bak statuslinjen; Hjem har lys statuslinjebakgrunn.
 - Hjem ber om posisjonstilgang. Der referansen viste «Oslo sentrum», vises brukerens sted fra telefonens posisjon og omvendt geokoding. Ved manglende stedsnavn vises koordinatene. Avslått tilgang merkes tydelig; trykk på feltet for å prøve igjen.
-- Profil bruker Firebase Authentication. ParkSmart kan finne parkeringssteder lokalt. Før et spørsmål sendes via Cloudflare til Google Gemini, viser appen hva som skal deles og ber om tillatelse for den enkelte forespørselen.
+- Profil bruker Firebase Authentication. ParkSmart kan finne parkeringssteder lokalt. Ved AI-chat og skiltanalyse viser appen hva som skal deles og ber om tillatelse hver gang. Cloudflare Workers AI kjører Gemma 4. Se [oppsett og gratisgrenser](AI_SETUP.md).
 - Skiltguiden har nøyaktig de samme 298 skiltene, bildene, tekstene, søket, kategoriene og detaljsidene som den opplastede filen. Katalogen er bevart byte for byte.
 - Kartet bruker de faktiske parkeringsdataene og pris-/tidslogikken fra MVP-en, med bil/MC, flere samtidige filtre, priser for elbil/øvrig bil, nærmesteliste, kildelenker, adressekopiering og Google Maps-lenker.
 - Din posisjon vises med en rosa markør, hvit kant, halo og «DU ER HER». Den ligger over parkeringsmarkørene og beholder størrelsen ved zooming. «Min posisjon» henter posisjonen på nytt og sentrerer kartet.

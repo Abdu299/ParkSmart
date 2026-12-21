@@ -2320,7 +2320,7 @@ html.ai-keyboard-open .ai-messages {
    </div>
    <div id="aiPhoto" class="ai-photo" hidden>
     <img id="aiPhotoImage" alt="Valgt parkeringsskilt">
-    <div><strong>Bilde klart</strong><small>Du får godkjenne deling med Google Gemini først.</small></div>
+    <div><strong>Bilde klart</strong><small>Du godkjenner deling med Cloudflare før bildet sendes.</small></div>
     <button type="button" onclick="removeAiPhoto()" aria-label="Fjern bildet">×</button>
    </div>
    <form class="ai-composer" onsubmit="submitAiQuestion(event)">
@@ -2332,7 +2332,7 @@ html.ai-keyboard-open .ai-messages {
   </div>
   <dialog id="aiConsent" aria-labelledby="aiConsentTitle" aria-describedby="aiConsentPurpose aiConsentNote">
    <div class="ai-consent-body">
-    <h3 id="aiConsentTitle">Dele med Google Gemini?</h3>
+    <h3 id="aiConsentTitle">Dele med Cloudflare?</h3>
     <p id="aiConsentPurpose"></p>
     <div class="ai-consent-preview">
      <img id="aiConsentImage" alt="Skiltbildet du har valgt" hidden>
@@ -2340,7 +2340,7 @@ html.ai-keyboard-open .ai-messages {
     </div>
     <label id="aiHistoryOption" hidden><input type="checkbox" id="aiShareHistory"><span id="aiHistoryLabel"></span></label>
     <label id="aiParkingOption" hidden><input type="checkbox" id="aiShareParking"><span>Ta med parkeringssteder, adresser, priser og avstander.<small>Dette kan vise hvilket område du er i.</small></span></label>
-    <p id="aiConsentNote">Gjelder kun denne gangen. GPS-posisjonen din legges ikke ved.</p>
+    <p id="aiConsentNote">Gjelder kun denne gangen. ParkSmart legger ikke ved GPS-koordinater eller konto-ID.</p>
    </div>
    <div class="ai-consent-actions">
     <button id="aiConsentCancel" type="button" class="btn outline" autofocus>Avbryt</button>
@@ -2359,7 +2359,7 @@ html.ai-keyboard-open .ai-messages {
    <p class="scan-tip" id="cameraTip">Hold hele skiltet innenfor bildet</p>
   </div>
   <div class="scan-panel">
-   <p id="cameraStatus" class="scan-status" role="status" aria-live="polite">Du får se bildet før du velger om du vil dele det med Google Gemini.</p>
+   <p id="cameraStatus" class="scan-status" role="status" aria-live="polite">Du får se bildet før du velger om du vil dele det med Cloudflare.</p>
    <button id="openCameraButton" class="btn scan-wide" onclick="openSignCamera()">Åpne kamera</button>
    <button id="shutterButton" class="scan-shutter" hidden onclick="captureSignPhoto()" aria-label="Ta bilde av skiltet"><span></span></button>
    <div class="scan-secondary"><button class="btn outline" onclick="chooseSignPhoto()">Velg fra bilder</button><button id="deviceCameraButton" class="pill" hidden onclick="document.getElementById('cameraUpload').click()">Bruk enhetens kamera</button></div>
@@ -2371,7 +2371,7 @@ html.ai-keyboard-open .ai-messages {
 </section>
 <section id="signPreview" class="screen">
  <div class="top"><h2><button class="back" onclick="retakeSignPhoto()" aria-label="Tilbake til kamera">‹</button>Se over bildet</h2></div>
- <div class="scan-preview-body"><div class="scan-preview-photo"><img id="signPreviewImage" alt="Bildet du har valgt av skiltet"></div><div class="scan-panel"><h3>Er hele skiltet tydelig?</h3><p class="muted">Sjekk at teksten og alle underskiltene er med. Du får velge om du vil dele bildet med Google Gemini for tolking.</p><button class="btn scan-wide" onclick="useSignPhoto()">Se hva som deles</button><button class="btn outline scan-wide" onclick="retakeSignPhoto()">Ta på nytt</button></div></div>
+ <div class="scan-preview-body"><div class="scan-preview-photo"><img id="signPreviewImage" alt="Bildet du har valgt av skiltet"></div><div class="scan-panel"><h3>Er hele skiltet tydelig?</h3><p class="muted">Sjekk at teksten og alle underskiltene er med. Du velger om Cloudflare får tolke bildet med Gemma 4.</p><button class="btn scan-wide" onclick="useSignPhoto()">Se hva som deles</button><button class="btn outline scan-wide" onclick="retakeSignPhoto()">Ta på nytt</button></div></div>
 </section>
 <section id="signResult" class="screen">
  <div class="top"><h2><button class="back" onclick="go('signPreview')" aria-label="Tilbake til bildet">‹</button>Skiltforklaring</h2></div>
@@ -2753,7 +2753,7 @@ function renderSignAnalysis(a){
  document.getElementById('analysisSource').hidden=false;
 }
 async function prepareSignImage(url){
- const image=new Image();image.src=url;await image.decode();const scale=Math.min(1,2000/Math.max(image.naturalWidth,image.naturalHeight));
+ const image=new Image();image.src=url;await image.decode();const scale=Math.min(1,1280/Math.max(image.naturalWidth,image.naturalHeight));
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
  const result=canvas.toDataURL('image/jpeg',.9);if(result.length>4500000)throw Error('IMAGE_TOO_LARGE');return result;
 }
@@ -4746,7 +4746,7 @@ go('home');
 })();
 
 /* global PARKING_DATA, SIGN_GUIDE, appOpenDetails, appPerson, nativeSend, requestHomeLocation, go, openGuideSign, prepareSignImage */
-/* ParkSmart AI presentation layer. The native host owns networking and secrets. */
+/* ParkSmart AI presentation layer. The native host owns networking. */
 (() => {
   let imageDataUrl = null;
   let busy = false;
@@ -4757,7 +4757,7 @@ go('home');
   let sessionVersion = 0;
   let lastParkingIds = [];
   let lastParkingOrigin = null;
-  const history = []; // Only successful Gemini exchanges, never local searches or drafts.
+  const history = []; // Only successful AI exchanges, never local searches or drafts.
   const requestTimers = new Map();
   const signRequests = new Set();
   const osloAreas = [
@@ -5013,13 +5013,13 @@ go('home');
     // must not change the contents of a request while the dialog is open.
     pendingConsent = { question, photo, parking, previous, signOnly, fromScan };
     byId('aiConsentPurpose').textContent = photo
-      ? 'ParkSmart sender bildet og spørsmålet via Cloudflare til Google Gemini for å tolke skiltet. Unngå ansikter og bilskilt.'
-      : 'ParkSmart sender spørsmålet via Cloudflare til Google Gemini for å gi deg et svar.';
+      ? 'ParkSmart sender bildet og spørsmålet til Cloudflare. Gemma 4 tolker skiltet der. Unngå ansikter og bilskilt.'
+      : 'ParkSmart sender spørsmålet til Cloudflare, som bruker Gemma 4 til å svare.';
     byId('aiConsentQuestion').textContent = question;
     byId('aiConsentImage').hidden = !photo;
     if (photo) byId('aiConsentImage').src = photo;
     byId('aiHistoryOption').hidden = !previous.length;
-    byId('aiHistoryLabel').textContent = 'Ta med de siste ' + previous.length + ' meldingene fra Gemini-chatten (kun tekst).';
+    byId('aiHistoryLabel').textContent = 'Ta med de siste ' + previous.length + ' meldingene fra AI-chatten (kun tekst).';
     byId('aiParkingOption').hidden = !parking.length;
     byId('aiShareHistory').checked = false;
     byId('aiShareParking').checked = false;
@@ -5075,17 +5075,17 @@ go('home');
     addMessage('user', question, { imageDataUrl: attachment });
     const requestId = 'ai-' + Date.now() + '-' + (++requestNumber);
     if (signOnly) signRequests.add(requestId);
-    const waiting = addMessage('assistant', signOnly ? 'Analyserer skiltet …' : 'Venter på svar fra Gemini …', { loading: true });
+    const waiting = addMessage('assistant', signOnly ? 'Analyserer skiltet …' : 'Venter på svar fra Gemma 4 …', { loading: true });
     if (waiting) waiting.row.dataset.requestId = requestId;
     const timer = setTimeout(() => {
       receiveAiError({ requestId, message: 'AI-tjenesten brukte for lang tid. Prøv igjen.' });
-    }, 20000);
+    }, 32000);
     requestTimers.set(requestId, { timer, question });
     const sent = nativeSend({
       type: 'aiAsk',
       requestId,
       question,
-      consent: { provider: 'google-gemini', requestId, approved: true, photo: !!attachment, history: shareHistory, parking: shareParking },
+      consent: { provider: 'cloudflare-gemma-4', requestId, approved: true, photo: !!attachment, history: shareHistory, parking: shareParking },
       ...(attachment ? { imageDataUrl: attachment } : {}),
       ...(shareHistory ? { history: previous } : {}),
       ...(shareParking ? { parking } : {})
@@ -5187,7 +5187,11 @@ go('home');
     const answer = typeof packet.answer === 'string' && packet.answer.trim() ? packet.answer.trim() : 'Jeg klarte ikke å lage et svar. Prøv å formulere spørsmålet på nytt.';
     const result = addMessage('assistant', answer);
     const signOnly = signRequests.delete(requestId);
-    if (result && signOnly) addSignGuideCard(result.bubble, answer, packet.signCode);
+    if (result && signOnly) {
+      // Avoid guessing a specific sign from uncertain text or a partial photo.
+      if (packet.confidence === 'low') addSignGuideCard(result.bubble, '', '');
+      else addSignGuideCard(result.bubble, answer, packet.signCode);
+    }
     if (result && !signOnly) addParkingCards(result.bubble, packet.parkingIds);
     if (!signOnly && Array.isArray(packet.parkingIds) && packet.parkingIds.length) lastParkingIds = packet.parkingIds.slice(0, 3);
     history.push({ role: 'user', text: request.question }, { role: 'assistant', text: answer.slice(0, 1500) });
@@ -5201,10 +5205,11 @@ go('home');
     if (!request) return;
     clearTimeout(request.timer);
     requestTimers.delete(requestId);
-    signRequests.delete(requestId);
+    const signOnly = signRequests.delete(requestId);
     const waiting = document.querySelector('[data-request-id="' + CSS.escape(requestId) + '"]');
     if (waiting) waiting.remove();
-    addMessage('assistant', packet.message || 'AI-tjenesten svarte ikke. Prøv igjen om litt.', { error: true });
+    const result = addMessage('assistant', packet.message || 'AI-tjenesten svarte ikke. Prøv igjen om litt.', { error: true });
+    if (result && signOnly) addSignGuideCard(result.bubble, '', '');
     setBusy(false);
   }
 
@@ -5220,7 +5225,7 @@ go('home');
       reviewQuestion(finalQuestion, imageDataUrl);
       return;
     }
-    // A local search can wait for GPS, but can never fall through to Gemini.
+    // A local search can wait for GPS, but can never fall through to the AI service.
     addMessage('user', finalQuestion);
     input().value = '';
     if (needsLocation(finalQuestion) && !appPerson) {
